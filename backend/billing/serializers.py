@@ -4,6 +4,9 @@ import re
 from django.utils import timezone
 from rest_framework import serializers
 
+from accounts.serializers import CompanySerializer, FreelancerSerializer
+from .models import Invoice, InvoiceLineItem
+
 MONTH_PATTERN = re.compile(r'\d{4}-\d{2}')
 
 
@@ -31,3 +34,32 @@ class RunBillingSerializer(serializers.Serializer):
         if value >= timezone.localdate().replace(day=1):
             raise serializers.ValidationError('Only months that have ended can be billed.')
         return value
+
+
+class MonthQuerySerializer(serializers.Serializer):
+    month = MonthField()
+
+
+class InvoiceLineItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = InvoiceLineItem
+        fields = ['date', 'hours', 'daily_rate', 'amount']
+
+
+class InvoiceSerializer(serializers.ModelSerializer):
+    month = MonthField()
+    company = CompanySerializer()
+    freelancer = FreelancerSerializer()
+
+    class Meta:
+        model = Invoice
+        fields = [
+            'id', 'month', 'company', 'freelancer', 'total_amount', 'emailed_at', 'created_at',
+        ]
+
+
+class InvoiceDetailSerializer(InvoiceSerializer):
+    line_items = InvoiceLineItemSerializer(many=True)
+
+    class Meta(InvoiceSerializer.Meta):
+        fields = InvoiceSerializer.Meta.fields + ['email_attempts', 'email_error', 'line_items']

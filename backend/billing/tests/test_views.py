@@ -4,7 +4,20 @@ import pytest
 from django.utils import timezone
 
 from billing.models import BillingRun, Invoice
+from billing.services import run_billing
 from contracts.models import TimesheetEntry
+
+
+APRIL = datetime.date(2026, 4, 1)
+MAY = datetime.date(2026, 5, 1)
+
+
+def bill(contract, month, user):
+    TimesheetEntry.objects.create(
+        contract=contract, date=month, hours='8.0', status='approved'
+    )
+    run_billing(contract.company, month, user)
+    return Invoice.objects.get(company=contract.company, month=month)
 
 
 def current_month():
@@ -52,3 +65,27 @@ def test_run_rejects_bad_month(admin_client, month):
     assert resp.status_code == 400
     assert list(resp.json()) == ['month']
     assert not BillingRun.objects.exists()
+
+
+@pytest.mark.django_db
+def test_list_shows_only_own_company_for_month(
+    admin_client, admin_user, active_contract, other_contract
+):
+    april = bill(active_contract, APRIL, admin_user)
+    bill(active_contract, MAY, admin_user)
+    bill(other_contract, APRIL, admin_user)
+
+    resp = admin_client.get('/api/invoices/', {'month': '2026-04'})
+
+    assert resp.status_code == 200
+    assert [invoice['id'] for invoice in resp.json()] == [april.id]
+
+
+@pytest.mark.django_db
+def test_detail_hides_other_companys_invoice(admin_client, admin_user, other_contract):
+    other = bill(other_contract, APRIL, admin_user)
+
+    resp = admin_client.get(f'/api/invoices/{other.id}/')
+
+    assert resp.status_code == 404
+    assert resp.json() == {'detail': 'Not found.'}

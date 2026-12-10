@@ -1,0 +1,11 @@
+{% autoescape off %}Invoice {{ invoice.id }}
+
+From: {{ invoice.freelancer.name }}
+To: {{ invoice.company.name }}
+Period: {{ invoice.month|date:"F Y" }}
+
+Date        Hours   Amount
+{% for line in invoice.line_items.all %}{{ line.date|date:"Y-m-d" }}  {{ line.hours }}  {{ line.amount }}
+{% endfor %}
+Total: {{ invoice.total_amount }}
+{% endautoescape %}

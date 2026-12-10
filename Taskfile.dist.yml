@@ -25,6 +25,12 @@ tasks:
     cmds:
       - uv run python manage.py runserver
 
+  send-invoices:
+    desc: Email every unsent invoice. Failed ones are tried again on the next run.
+    dir: backend
+    cmds:
+      - uv run python manage.py send_invoice_emails
+
   frontend:
     desc: Start the frontend development server.
     dir: frontend
